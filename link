@@ -1,0 +1,4 @@
+set -eu
+. <(head -4 compile)
+arm-none-eabi-gcc $flags -I"$src" -DEXPECT=$3 -Werror=implicit-function-declaration -c scene.c -o "$d/scene.o"
+arm-none-eabi-ar rcs "$d/tiles.a" "$d"/*.o

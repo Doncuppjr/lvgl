@@ -1,0 +1,6 @@
+set -eu
+export src=$(realpath lvgl-$1*) d=$PWD/$2
+mkdir -p "$d"
+export flags="-mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16 -O3 -ffunction-sections -fdata-sections -include $PWD/config.h"
+find "$src/src" -name '*.c' -print0 | xargs -0 -P10 -n1 bash -ec 'arm-none-eabi-gcc $flags -I"$src" -c "$0" -o "$d/${0//\//_}.o"'
+echo PASS

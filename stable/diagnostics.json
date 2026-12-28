@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "profile": "gx12-tiles",
+  "diagnostics": "TILES",
+  "revision": "f43f2d6c70f7e0bbfbd966f9cf64a5058f73d065",
+  "board": "GX12",
+  "transport": "BIN",
+  "files": {
+    "firmware.bin": {
+      "bytes": 938052,
+      "sha256": "cd28c3c43fe9130341f9c8d9ea66a91c3a31f4f8c3e633c93fbbf60c3391d368"
+    }
+  },
+  "checks": [
+    "set bench",
+    "binfo 4096"
+  ]
+}

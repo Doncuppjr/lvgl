@@ -1,0 +1,9 @@
+set -eu
+for t in master glyph tight; do
+ dir=.
+ if [ "$t" = master ]; then dir=..; fi
+ gcc -O1 -include config.h -I$(realpath "$dir"/lvgl-2*) masks.c "$dir"/host-$t/*.o -Wl,--gc-sections -lm -o masks-$t
+ ./masks-$t >$t.raw
+ cmp master.raw $t.raw
+ sha256sum $t.raw
+done

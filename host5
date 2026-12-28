@@ -1,0 +1,17 @@
+set -eu
+src=$(realpath lvgl-$1*)
+d=$PWD/host-$2
+mkdir -p "$d";export src d
+find "$src/src" -name '*.c' -print0 | xargs -0 -P6 -n1 bash -ec 'gcc -O1 -ffunction-sections -fdata-sections -include "$PWD/config.h" -I"$src" -c "$0" -o "$d/${0//\//_}.o"'
+sed '/const uint16_t \*rgb=/a\ fwrite(p,2,w*h,stdout);' scene.c >"$d/host.c"
+cat >>"$d/host.c" <<'C'
+uint32_t tile_us(void){return 0;}
+int main(void){
+ uint32_t r[4];
+ for(int i=0;i<640;i++){tile_measure(i%128,r);fprintf(stderr,"%d %u %u %u\n",i,r[1],r[2],r[3]);}
+ return 0;
+}
+C
+gcc -O1 -include stdio.h -include config.h -DEXPECT=$3 -I"$src" "$d/host.c" "$d"/*.o -Wl,--gc-sections -lm -o "$d/test"
+timeout 20 "$d/test" >"$d/frame" 2>"$d/sums"
+sha256sum "$d/frame"

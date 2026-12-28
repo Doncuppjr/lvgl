@@ -1,0 +1,130 @@
+--- a/src/draw/lv_draw_buf_private.h
++++ b/src/draw/lv_draw_buf_private.h
+@@ -238,6 +238,38 @@
+  */
+ extern const lv_draw_buf_interface_t lv_draw_buf_cpu_interface;
+ 
++/* Internal whole-glyph view. Only data and stride are consumed by these two callers. */
++static inline lv_result_t glyph_map(lv_draw_buf_t * b, lv_draw_buf_access_t access, lv_draw_buf_mapping_t * view)
++{
++    if(!b || b->ifc != &lv_draw_buf_cpu_interface || !b->is_cpu_buf ||
++       b->header.cf != LV_COLOR_FORMAT_A8 || b->read_only) {
++        return lv_draw_buf_map(b, NULL, access, view);
++    }
++    view->data = ((lv_draw_buf_cpu_t *)b)->data;
++    view->stride = b->header.stride;
++    view->buf = b;
++    view->access = access;
++    b->map_count++;
++    if(access != LV_DRAW_BUF_ACCESS_READ) b->write_map_count++;
++    return LV_RESULT_OK;
++}
++
++static inline void glyph_unmap(lv_draw_buf_mapping_t * view)
++{
++    lv_draw_buf_t * b = view->buf;
++    if(b->ifc != &lv_draw_buf_cpu_interface) {
++        lv_draw_buf_unmap(view);
++        return;
++    }
++    b->map_count--;
++    if(view->access != LV_DRAW_BUF_ACCESS_READ) {
++        b->write_count++;
++        b->write_map_count--;
++    }
++    view->buf = NULL;
++}
++
++
+ /**
+  * Get a draw buffer as a `lv_draw_buf_cpu_t`.
+  * @param draw_buf  pointer to a draw buffer of any interface @nullable. When NULL, it returns NULL
+--- a/src/font/fmt_txt/lv_font_fmt_txt.c
++++ b/src/font/fmt_txt/lv_font_fmt_txt.c
+@@ -7,6 +7,7 @@
+  *      INCLUDES
+  *********************/
+ #include "../lv_font_private.h"
++#include "../../draw/lv_draw_buf_private.h"
+ #include "lv_font_fmt_txt_private.h"
+ #include "../../core/lv_global.h"
+ #include "../../misc/lv_utils.h"
+@@ -121,7 +122,7 @@
+     if(gsize == 0) return NULL;
+ 
+     lv_draw_buf_mapping_t mapping;
+-    if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
++    if(glyph_map(draw_buf, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+         LV_LOG_WARN("Couldn't map the glyph buffer");
+         return NULL;
+     }
+@@ -136,7 +137,7 @@
+         uint32_t bitmap_len;
+         const uint8_t * bitmap_in = glyph_bitmap_acquire(fdsc, gdsc, gid, &bitmap_len);
+         if(bitmap_in == NULL) {
+-            lv_draw_buf_unmap(&mapping);
++            glyph_unmap(&mapping);
+             return NULL;
+         }
+ 
+@@ -145,7 +146,7 @@
+         if(bitmap_len != 0 && needed > bitmap_len) {
+             LV_LOG_WARN("Glyph %" LV_PRIu32 " bitmap overruns its data", gid);
+             glyph_bitmap_release(fdsc);
+-            lv_draw_buf_unmap(&mapping);
++            glyph_unmap(&mapping);
+             return NULL;
+         }
+ 
+@@ -215,7 +216,7 @@
+ 
+         glyph_bitmap_release(fdsc);
+ 
+-        lv_draw_buf_unmap(&mapping);
++        glyph_unmap(&mapping);
+         return draw_buf;
+     }
+     /*Handle compressed bitmap*/
+@@ -225,7 +226,7 @@
+         uint32_t bitmap_len;
+         const uint8_t * bitmap_in = glyph_bitmap_acquire(fdsc, gdsc, gid, &bitmap_len);
+         if(bitmap_in == NULL) {
+-            lv_draw_buf_unmap(&mapping);
++            glyph_unmap(&mapping);
+             return NULL;
+         }
+ 
+@@ -233,11 +234,11 @@
+                    (uint8_t)fdsc->bpp, prefilter);
+         glyph_bitmap_release(fdsc);
+ 
+-        lv_draw_buf_unmap(&mapping);
++        glyph_unmap(&mapping);
+         return draw_buf;
+ #else /*!LV_USE_FONT_COMPRESSED*/
+         LV_LOG_WARN("Compressed fonts is used but LV_USE_FONT_COMPRESSED is not enabled in lv_conf.h");
+-        lv_draw_buf_unmap(&mapping);
++        glyph_unmap(&mapping);
+         return NULL;
+ #endif
+     }
+--- a/src/draw/sw/lv_draw_sw_letter.c
++++ b/src/draw/sw/lv_draw_sw_letter.c
+@@ -184,7 +184,7 @@
+                             blend_dsc.opa = glyph_draw_dsc->opa;
+                             lv_draw_buf_t * draw_buf = (lv_draw_buf_t *) glyph_draw_dsc->glyph_data;
+                             lv_draw_buf_mapping_t mask_map;
+-                            if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mask_map) != LV_RESULT_OK) {
++                            if(glyph_map(draw_buf, LV_DRAW_BUF_ACCESS_READ, &mask_map) != LV_RESULT_OK) {
+                                 LV_LOG_WARN("Couldn't map the bitmap of a glyph");
+                                 break;
+                             }
+@@ -194,7 +194,7 @@
+                             blend_dsc.blend_area = glyph_draw_dsc->letter_coords;
+                             blend_dsc.mask_res = LV_DRAW_SW_MASK_RES_CHANGED;
+                             lv_draw_sw_blend(layer, clip_area, &blend_dsc);
+-                            lv_draw_buf_unmap(&mask_map);
++                            glyph_unmap(&mask_map);
+                         }
+                     }
+                     else {

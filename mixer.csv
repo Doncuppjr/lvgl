@@ -1,0 +1,9 @@
+version,workload,intervals,min_us,mean_us,max_us,peak_mixer_work_us
+stable,control,3174,3998,4000.0,4001,673
+stable,render,7935,3997,4000.0,4001,676
+master,control,3174,3997,4000.00032,4001,674
+master,render,7938,3999,4000.0,4001,676
+glyph,control,3174,3998,4000.0,4001,674
+glyph,render,7935,3997,4000.0,4001,674
+tight,control,3174,3999,3999.99937,4001,676
+tight,render,7935,3997,3999.99937,4001,676
